@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Для Си Псэ Ц1ык1у</title>
+    <style>
+        /* --- СТИЛЬ: ИНТЕРАКТИВНАЯ ТАЙНА --- */
+        :root {
+            --primary: #ff4d6d;
+            --bg: #050505;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+            touch-action: none; /* Блокируем зум и скролл */
+        }
+
+        /* Фон */
+        #canvas-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+        }
+
+        /* Контент */
+        #content-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            text-align: center;
+            pointer-events: none; /* Пропускаем клики сквозь текст */
+        }
+
+        .slide {
+            opacity: 0;
+            transform: scale(0.9);
+            transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            max-width: 600px;
+        }
+
+        .slide.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            color: var(--primary);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 15px rgba(255, 77, 109, 0.5);
+        }
+
+        p {
+            font-size: 1.3rem;
+            line-height: 1.6;
+            color: #e0e0e0;
+        }
+
+        .highlight {
+            color: #fff;
+            font-weight: bold;
+            border-bottom: 1px solid var(--primary);
+        }
+
+        /* Экран старта */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            transition: opacity 0.8s;
+        }
+
+        .btn-start {
+            padding: 15px 40px;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            background: transparent;
+            font-family: inherit;
+            font-size: 1.2rem;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(255, 77, 109, 0.2);
+            animation: pulseBtn 2s infinite;
+        }
+
+        @keyframes pulseBtn {
+            0% { box-shadow: 0 0 10px rgba(255, 77, 109, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(255, 77, 109, 0.6); }
+            100% { box-shadow: 0 0 10px rgba(255, 77, 109, 0.2); }
+        }
+
+        /* Финальная кнопка */
+        #final-heart {
+            display: none;
+            margin-top: 30px;
+            font-size: 3rem;
+            cursor: pointer;
+            pointer-events: auto; /* Включаем клики для кнопки */
+            animation: beat 1s infinite;
+        }
+
+        @keyframes beat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .hint {
+            position: fixed;
+            bottom: 30px;
+            width: 100%;
+            text-align: center;
+            color: #444;
+            font-size: 0.8rem;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Старт -->
+    <div id="start-screen">
+        <p style="color: #666; margin-bottom: 20px;">Входящее сообщение...</p>
+        <button class="btn-start" onclick="openMessage()">ПРОЧИТАТЬ</button>
+    </div>
+
+    <!-- Фон -->
+    <canvas id="canvas-bg"></canvas>
+
+    <!-- Текст -->
+    <div id="content-layer">
+        <div class="slide active" id="slide-container">
+            <h1 id="s-title"></h1>
+            <p id="s-text"></p>
+            <div id="final-heart" onclick="finalSurprise()">❤️</div>
+        </div>
+    </div>
+
+    <div class="hint" id="hint-text" style="display:none;">Нажми на экран, чтобы продолжить...</div>
+
+    <script>
+        // --- ДАННЫЕ (ВСЕ ТВОИ СЛОВА) ---
+        const story = [
+            { t: "НАЧАЛО", p: "Спасибо за те дни в поле.<br>За первое касание." },
+            { t: "РУТИНА", p: "Спасибо за каждое утро вместе." },
+            { t: "ПУТЬ", p: "За каждый шаг, который мы прошли.<br>Особенно <span class='highlight'>держась за руки</span>." },
+            { t: "НЕЖНОСТЬ", p: "Спасибо за каждый укус.<br>За каждое объятие.<br>За каждый поцелуй." },
+            { t: "ЗАБОТА", p: "Спасибо за каждую кружку чая.<br>За секунды, проведенные за вязанием игрушек для меня." },
+            { t: "ПОДАРКИ", p: "Благодарность за каждый подарок, сделанный твоими руками.<br>И за каждый купленный..." },
+            { t: "ВАЖНОЕ", p: "...особенно тот, где ты тратила деньги, несмотря на мой маленький хрупкий организм 💸.<br><br><span class='highlight'>Но больше так никогда не делай!</span> 😤❤️" },
+            { t: "СВЯЗЬ", p: "Спасибо за буквы от руки и в сообщениях.<br>За звонки, голосовые, кружочки, стикеры, фото и видео." },
+            { t: "ДОВЕРИЕ", p: "Спасибо за доверие.<br>За каждое «люблю» и «скучаю»." },
+            { t: "ПРИКОСНОВЕНИЯ", p: "Спасибо за каждое, даже малейшее прикосновение.<br>Я чувствую их все." },
+            { t: "ТЫ", p: "Спасибо за то, что ты есть и появилась в моей жизни." },
+            { t: "ЦЕННОСТЬ", p: "Ты — самое ценное, что есть и было у меня." },
+            { t: "БУДУЩЕЕ", p: "Я надеюсь, поводов будет еще много,<br>ведь мы вместе до конца." },
+            { t: "ЛЮБОВЬ", p: "Я замечаю каждую мелочь, каждую улыбку, каждый смех.<br>Я тебя очень-очень сильно люблю ♥️" },
+            { t: "ФИНАЛ", p: "Спасибо большое.<br><br><span class='highlight'>Си Псэ Ц1ык1у</span>" }
+        ];
+
+        let step = 0;
+        let isRunning = false;
+
+        // --- CANVAS ЧАСТИЦЫ (ИНТЕРАКТИВ) ---
+        const canvas = document.getElementById('canvas-bg');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let mouse = { x: null, y: null };
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor(x, y, type = 'bg') {
+                this.x = x || Math.random() * canvas.width;
+                this.y = y || Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 1;
+                this.speedX = (Math.random() - 0.5) * 1;
+                this.speedY = (Math.random() - 0.5) * 1;
+                this.color = '#ff4d6d';
+                this.life = 100; // Для взрывов
+                this.type = type; // 'bg' или 'burst'
+            }
+            update() {
+                if (this.type === 'burst') {
+                    this.x += this.speedX;
+                    this.y += this.speedY;
+                    this.life -= 2;
+                    this.size *= 0.95;
+                } else {
+                    // Фоновые частицы плавают
+                    this.x += this.speedX;
+                    this.y += this.speedY;
+                    
+                    // Реакция на палец (отталкивание)
+                    if (mouse.x) {
+                        let dx = mouse.x - this.x;
+                        let dy = mouse.y - this.y;
+                        let dist = Math.sqrt(dx*dx + dy*dy);
+                        if (dist < 100) {
+                            this.x -= dx * 0.05;
+                            this.y -= dy * 0.05;
+                        }
+                    }
+
+                    if (this.x > canvas.width) this.x = 0;
+                    if (this.x < 0) this.x = canvas.width;
+                    if (this.y > canvas.height) this.y = 0;
+                    if (this.y < 0) this.y = canvas.height;
+                }
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.type === 'burst' ? this.life / 100 : 0.5;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function initBg() {
+            for(let i=0; i<60; i++) particles.push(new Particle(null, null, 'bg'));
+        }
+
+        function createBurst(x, y) {
+            for(let i=0; i<20; i++) {
+                particles.push(new Particle(x, y, 'burst'));
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+            
+            // Рисуем линии между фоновыми частицами
+            ctx.strokeStyle = 'rgba(255, 77, 109, 0.05)';
+            for(let i=0; i<particles.length; i++) {
+                if(particles[i].type !== 'bg') continue;
+                for(let j=i; j<particles.length; j++) {
+                    if(particles[j].type !== 'bg') continue;
+                    let dx = particles[i].x - particles[j].x;
+                    let dy = particles[i].y - particles[j].y;
+                    if(Math.sqrt(dx*dx + dy*dy) < 100) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+                particles[i].update();
+                particles[i].draw();
+            }
+            
+            // Удаляем умершие частицы взрыва
+            particles = particles.filter(p => p.type === 'bg' || p.life > 0);
+            
+            requestAnimationFrame(animate);
+        }
+
+        // --- ЛОГИКА СЛАЙДОВ ---
+        const titleEl = document.getElementById('s-title');
+        const textEl = document.getElementById('s-text');
+        const heartBtn = document.getElementById('final-heart');
+        const hintText = document.getElementById('hint-text');
+
+        function showSlide(index) {
+            const container = document.getElementById('slide-container');
+            
+            // Анимация ухода
+            container.style.opacity = 0;
+            container.style.transform = "scale(0.95)";
+
+            setTimeout(() => {
+                if (index >= story.length) {
+                    // Финал
+                    titleEl.innerText = "";
+                    textEl.innerHTML = "Нажми на сердце ❤️";
+                    heartBtn.style.display = "block";
+                    hintText.style.display = "none";
+                } else {
+                    titleEl.innerText = story[index].t;
+                    textEl.innerHTML = story[index].p;
+                    heartBtn.style.display = "none";
+                }
+                
+                // Анимация прихода
+                container.style.opacity = 1;
+                container.style.transform = "scale(1)";
+                
+                if(navigator.vibrate) navigator.vibrate(20);
+            }, 400);
+        }
+
+        function nextStep(e) {
+            if (!isRunning) return;
+            
+            // Интерактив: взрыв частиц в месте клика
+            let x = e.clientX || (e.touches ? e.touches[0].clientX : window.innerWidth/2);
+            let y = e.clientY || (e.touches ? e.touches[0].clientY : window.innerHeight/2);
+            createBurst(x, y);
+
+            if (step <= story.length) {
+                showSlide(step);
+                step++;
+            }
+        }
+
+        function finalSurprise() {
+            // Много взрывов
+            for(let i=0; i<10; i++) {
+                setTimeout(() => {
+                    createBurst(Math.random()*window.innerWidth, Math.random()*window.innerHeight);
+                }, i*100);
+            }
+            if(navigator.vibrate) navigator.vibrate([50, 50, 50]);
+            alert("Люблю тебя! ♥️");
+        }
+
+        // --- ЗАПУСК ---
+        function openMessage() {
+            document.getElementById('start-screen').style.opacity = 0;
+            setTimeout(() => {
+                document.getElementById('start-screen').style.display = 'none';
+                isRunning = true;
+                initBg();
+                animate();
+                hintText.style.display = 'block';
+                showSlide(0);
+            }, 800);
+        }
+
+        // Слушатели событий
+        document.body.addEventListener('click', nextStep);
+        document.body.addEventListener('touchstart', (e) => {
+            // Обновляем координаты для фона
+            mouse.x = e.touches[0].clientX;
+            mouse.y = e.touches[0].clientY;
+            nextStep(e);
+        }, {passive: false});
+        
+        document.body.addEventListener('touchmove', (e) => {
+             mouse.x = e.touches[0].clientX;
+             mouse.y = e.touches[0].clientY;
+        });
+
+    </script>
+</body>
+</html>
